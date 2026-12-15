@@ -300,6 +300,7 @@ public sealed partial class ViiperBridgeSession : IAsyncDisposable
         await DrainTaskAsync(feedbackTask);
         await DrainTaskAsync(attachmentTask);
         SetOutputHealth(new(VirtualOutputState.Stopped, "游戏输出已停止", "", OutputHealth.Repairs));
+        keyboardOutputMapper.Reset();
         rearButtonMapper.Reset();
         faceButtonMapper.Reset();
         motionValidityPolicy.Reset();
@@ -676,9 +677,6 @@ public sealed partial class ViiperBridgeSession : IAsyncDisposable
                 else
                 {
                     keyboardOutputMapper.Reset();
-                }
-                else
-                {
                     continuous = faceButtonMapper.Apply(continuous, keyProfile, profile.Mode);
                     rearButtonMapper.Reset();
                 }
