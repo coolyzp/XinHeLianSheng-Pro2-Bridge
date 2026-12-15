@@ -548,6 +548,10 @@ public sealed partial class ViiperBridgeSession : IAsyncDisposable
                     bool hasRearAge = sourceIsRunning && inputSource!.TryGetLatest(out _, out rearInputAge);
                     if (sourceIsRunning && !hasRearAge)
                         rearInputAge = Stopwatch.GetElapsedTime(lastControlTicks, loopTicks);
+                    // The virtual gamepad may hold its last state across short gaps,
+                    // but injected keyboard keys must never remain stuck indefinitely.
+                    if (!sourceIsRunning || rearInputAge > TimeSpan.FromMilliseconds(500))
+                        keyboardOutputMapper.Reset();
                     if (rearButtonMapper.HasPendingAction && (!sourceIsRunning ||
                         rearInputAge > TimeSpan.FromMilliseconds(100)))
                     {
