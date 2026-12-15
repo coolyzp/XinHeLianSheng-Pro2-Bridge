@@ -1,4 +1,5 @@
 name: Build and release keyboard-mapping preview
+# Dependencies are restored from the pinned v4.4.0 source bundle.
 
 on:
   push:
