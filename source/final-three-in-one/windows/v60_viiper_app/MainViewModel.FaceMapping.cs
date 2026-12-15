@@ -287,6 +287,9 @@ public sealed partial class MainViewModel
             foreach (var row in FaceRows)
                 if (!faceOnly || (row.Source & FaceButtonMapper.FaceMask) != 0)
                     row.Select(profile.TargetOf(row.Source),profile.GestureOf(row.Source));
+            if (!faceOnly)
+                foreach (var row in KeyboardRows)
+                    row.Shortcut = profile.KeyboardShortcutOf(row.Source);
         }
         finally { changingFacePreset = false; }
     }
