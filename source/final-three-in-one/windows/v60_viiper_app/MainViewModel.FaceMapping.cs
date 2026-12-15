@@ -10,6 +10,29 @@ public sealed record FaceKeyChoice(GamepadButtons Button, string Label, Ps5Touch
 }
 public sealed record FacePresetChoice(FaceLayoutPreset Preset, string Label);
 public sealed record FaceMappingGroup(string Title, IReadOnlyList<FaceBindingEditor> Rows);
+public sealed class KeyboardBindingEditor : INotifyPropertyChanged
+{
+    private string shortcut;
+    public GamepadButtons Source { get; }
+    public string Label { get; }
+    public string Shortcut
+    {
+        get => shortcut;
+        set
+        {
+            string normalized = KeyboardShortcutParser.Normalize(value);
+            if (normalized == shortcut) return;
+            shortcut = normalized;
+            PropertyChanged?.Invoke(this, new(nameof(Shortcut)));
+            PropertyChanged?.Invoke(this, new(nameof(Preview)));
+        }
+    }
+    public string Preview => Shortcut.Length == 0 ? "未设置" : Shortcut;
+    public KeyboardBindingEditor(GamepadButtons source, string label, string? value)
+    { Source = source; Label = label; shortcut = KeyboardShortcutParser.Normalize(value); }
+    public event PropertyChangedEventHandler? PropertyChanged;
+}
+
 public sealed class FaceBindingEditor : INotifyPropertyChanged
 {
     private FaceKeyChoice chosen;
@@ -62,6 +85,7 @@ public sealed class FaceBindingEditor : INotifyPropertyChanged
 public sealed partial class MainViewModel
 {
     private readonly Dictionary<ViiperVirtualMode, ObservableCollection<FaceBindingEditor>> faceDrafts = new();
+    private readonly Dictionary<ViiperVirtualMode, ObservableCollection<KeyboardBindingEditor>> keyboardDrafts = new();
     private readonly Dictionary<ViiperVirtualMode, IReadOnlyList<FaceMappingGroup>> faceGroups = new();
     private readonly Dictionary<ViiperVirtualMode, FaceLayoutPreset> facePresets = new();
     private readonly HashSet<ViiperVirtualMode> faceDirty = new();
@@ -82,6 +106,7 @@ public sealed partial class MainViewModel
             FaceStatus = "";
             OnPropertyChanged();
             OnPropertyChanged(nameof(FaceRows));
+            OnPropertyChanged(nameof(KeyboardRows));
             OnPropertyChanged(nameof(FaceGroups));
             OnPropertyChanged(nameof(FaceModeLabel));
             OnPropertyChanged(nameof(FaceCaptureHint));
@@ -101,6 +126,8 @@ public sealed partial class MainViewModel
         }
     }
     public ObservableCollection<FaceBindingEditor> FaceRows => faceDrafts[faceEditingMode];
+    public ObservableCollection<KeyboardBindingEditor> KeyboardRows => keyboardDrafts[faceEditingMode];
+    public string KeyboardMappingHint => "输入单键或组合键，例如 Enter、Ctrl+Shift+S、Alt+F4。留空表示不模拟键盘。";
     public IReadOnlyList<FaceMappingGroup> FaceGroups => faceGroups[faceEditingMode];
     public bool HasFaceDraft => faceDirty.Contains(faceEditingMode);
     public string FaceDraftStatus => HasFaceDraft ? "未保存 · 切换保留草稿" : "已保存";
@@ -202,6 +229,21 @@ public sealed partial class MainViewModel
                 rows.Add(row);
             }
             faceDrafts[mode] = rows;
+            string[] keyboardLabels = physical.Concat(new[] { "GL", "GR", "C" }).ToArray();
+            var keyboardRows = new ObservableCollection<KeyboardBindingEditor>();
+            foreach (var source in FaceButtonProfile.KeyboardSources)
+            {
+                int index = keyboardRows.Count;
+                var editor = new KeyboardBindingEditor(source, keyboardLabels[index], profile.KeyboardShortcutOf(source));
+                keyboardRows.Add(editor);
+                editor.PropertyChanged += (_, e) =>
+                {
+                    if (e.PropertyName != nameof(KeyboardBindingEditor.Shortcut) || changingFacePreset) return;
+                    if (mode == faceEditingMode) MarkFaceDraft();
+                    else faceDirty.Add(mode);
+                };
+            }
+            keyboardDrafts[mode] = keyboardRows;
             faceGroups[mode] = [new("面键与摇杆按下", rows.Take(6).ToArray()),
                 new("肩键、扳机与菜单", rows.Skip(6).Take(6).ToArray()), new("方向键与系统", rows.Skip(12).ToArray())];
             facePresets[mode] = profile.Preset;
@@ -262,6 +304,8 @@ public sealed partial class MainViewModel
             else if (profile.TargetOf(row.Source) != row.Target || profile.GestureOf(row.Source) != Ps5TouchGesture.None)
                 profile = profile.WithTarget(row.Source, row.Target);
         }
+        foreach (var row in KeyboardRows)
+            profile = profile.WithKeyboardShortcut(row.Source, row.Shortcut);
         return profile.Normalize(faceEditingMode);
     }
     public bool TryCaptureFaceDraft(out FaceButtonProfile profile, out string error)

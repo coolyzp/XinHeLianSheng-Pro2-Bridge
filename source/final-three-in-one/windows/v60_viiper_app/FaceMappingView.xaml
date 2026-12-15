@@ -74,6 +74,26 @@
                 </DataTemplate>
             </ItemsControl.ItemTemplate>
         </ItemsControl>
+        <Border Style="{DynamicResource Card}" Padding="12,10" Margin="0,10,0,0">
+            <Expander Header="键盘按键映射" IsExpanded="False">
+                <StackPanel Margin="0,8,0,0">
+                    <TextBlock Text="{Binding KeyboardMappingHint}" Style="{DynamicResource MutedText}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                    <ItemsControl ItemsSource="{Binding KeyboardRows}">
+                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="3"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Grid Margin="4,3">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="44"/><ColumnDefinition Width="8"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                                    <TextBlock Text="{Binding Label}" VerticalAlignment="Center" FontWeight="SemiBold"/>
+                                    <TextBox Grid.Column="2" Text="{Binding Shortcut, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                                             Padding="7,4" FontSize="12" ToolTip="例如 Ctrl+Shift+S；留空关闭"/>
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Expander>
+        </Border>
         <Border Background="#FFF4DC" CornerRadius="8" Padding="10,8" Margin="0,8,0,0">
             <Border.Style>
                 <Style TargetType="Border">

@@ -25,6 +25,7 @@ public sealed partial class ViiperBridgeSession : IAsyncDisposable
     private readonly IGamepadOutputSink? outputSink;
     private readonly RearButtonMapper rearButtonMapper = new();
     private readonly FaceButtonMapper faceButtonMapper = new();
+    private readonly KeyboardOutputMapper keyboardOutputMapper = new();
     private LiveBindings mappings;
     private readonly MotionValidityPolicy motionValidityPolicy = new();
     private int rearCancelRequested;
@@ -663,11 +664,19 @@ public sealed partial class ViiperBridgeSession : IAsyncDisposable
                     // Re-publishing a cached packet cannot advance a gesture.
                     if (state.SourceTimestampTicks > 0) lastControlTicks = state.SourceTimestampTicks;
                     else if (!reusedState || lastControlTicks == 0) lastControlTicks = loopTicks;
+                    keyboardOutputMapper.Apply(state.Buttons, keyProfile);
                     continuous = faceButtonMapper.ApplyWithRear(continuous, profile.Mode,
                         keyProfile, rearButtonMapper, bindings.Extra, lastControlTicks);
                 }
                 else if (inputSource?.IsRunning == true && rearButtonMapper.HasPendingAction)
+                {
+                    if (age > TimeSpan.FromMilliseconds(500)) keyboardOutputMapper.Reset();
                     rearButtonMapper.TryHandleInputGap(age, out continuous);
+                }
+                else
+                {
+                    keyboardOutputMapper.Reset();
+                }
                 else
                 {
                     continuous = faceButtonMapper.Apply(continuous, keyProfile, profile.Mode);
@@ -682,6 +691,7 @@ public sealed partial class ViiperBridgeSession : IAsyncDisposable
             }
             else
             {
+                keyboardOutputMapper.Reset();
                 rearButtonMapper.Reset();
                 faceButtonMapper.Reset();
                 currentSameStatePushes = 0;

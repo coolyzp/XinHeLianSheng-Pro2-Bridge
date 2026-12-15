@@ -43,6 +43,23 @@ public sealed record FaceButtonProfile
     // its source, unlike Capture which is the independent mechanical click.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ImmutableDictionary<GamepadButtons, Ps5TouchGesture>? Gestures { get; init; }
+    // Optional keyboard chords are stored in the same mode-specific layout preset.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ImmutableDictionary<GamepadButtons, string>? KeyboardShortcuts { get; init; }
+    public static IReadOnlyList<GamepadButtons> KeyboardSources { get; } = Array.AsReadOnly<GamepadButtons>(
+        Sources.Concat(new[] { GamepadButtons.PaddleLeft, GamepadButtons.PaddleRight, GamepadButtons.Aux }).ToArray());
+    public string KeyboardShortcutOf(GamepadButtons source) =>
+        KeyboardShortcuts != null && KeyboardShortcuts.TryGetValue(source, out var shortcut) &&
+        KeyboardShortcutParser.TryParse(shortcut, out _) ? shortcut : "";
+    public FaceButtonProfile WithKeyboardShortcut(GamepadButtons source, string? shortcut)
+    {
+        if (!KeyboardSources.Contains(source)) return this;
+        var map = KeyboardShortcuts ?? ImmutableDictionary<GamepadButtons, string>.Empty;
+        shortcut = KeyboardShortcutParser.Normalize(shortcut);
+        if (shortcut.Length == 0) map = map.Remove(source);
+        else map = map.SetItem(source, shortcut);
+        return this with { KeyboardShortcuts = map.IsEmpty ? null : map };
+    }
 
     public Ps5TouchGesture GestureOf(GamepadButtons source) =>
         Gestures != null && Gestures.TryGetValue(source, out var gesture) && Enum.IsDefined(gesture)
@@ -139,6 +156,13 @@ public sealed record FaceButtonProfile
         foreach (var source in Sources)
             if (!SupportsTarget(sanitized.TargetOf(source), mode))
                 sanitized = sanitized.WithTarget(source, GamepadButtons.None);
+        if (sanitized.KeyboardShortcuts != null)
+        {
+            var shortcuts = sanitized.KeyboardShortcuts
+                .Where(pair => KeyboardSources.Contains(pair.Key) && KeyboardShortcutParser.TryParse(pair.Value, out _))
+                .ToImmutableDictionary(pair => pair.Key, pair => KeyboardShortcutParser.Normalize(pair.Value));
+            sanitized = sanitized with { KeyboardShortcuts = shortcuts.IsEmpty ? null : shortcuts };
+        }
         return sanitized;
     }
 
