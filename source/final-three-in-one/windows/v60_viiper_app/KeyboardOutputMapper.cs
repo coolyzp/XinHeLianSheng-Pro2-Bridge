@@ -63,7 +63,15 @@ internal sealed class KeyboardOutputMapper : IDisposable
         disposed = true;
     }
     [StructLayout(LayoutKind.Sequential)] private struct INPUT { public uint type; public InputUnion U; }
-    [StructLayout(LayoutKind.Explicit)] private struct InputUnion { [FieldOffset(0)] public KEYBDINPUT ki; }
+    [StructLayout(LayoutKind.Explicit)] private struct InputUnion
+    {
+        [FieldOffset(0)] public MOUSEINPUT mi;
+        [FieldOffset(0)] public KEYBDINPUT ki;
+    }
+    // MOUSEINPUT is the largest native INPUT union member and determines
+    // sizeof(INPUT), even though this mapper only sends keyboard events.
+    [StructLayout(LayoutKind.Sequential)] private struct MOUSEINPUT
+    { public nint dx, dy; public uint mouseData, dwFlags, time; public nint dwExtraInfo; }
     [StructLayout(LayoutKind.Sequential)] private struct KEYBDINPUT
     { public ushort wVk, wScan; public uint dwFlags, time; public nint dwExtraInfo; }
     [DllImport("user32.dll", SetLastError = true)] private static extern uint SendInput(uint cInputs, INPUT[] pInputs, int cbSize);
