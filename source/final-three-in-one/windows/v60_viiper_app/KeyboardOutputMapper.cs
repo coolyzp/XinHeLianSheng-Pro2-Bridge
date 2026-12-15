@@ -30,7 +30,7 @@ internal sealed class KeyboardOutputMapper : IDisposable
     {
         lock (Gate)
         {
-            foreach (ushort key in held.Except(next).OrderByDescending(KeyboardShortcutParser.IsModifier).ThenByDescending(KeyboardShortcutParser.ModifierOrder).ToArray())
+            foreach (ushort key in held.Except(next).OrderBy(KeyboardShortcutParser.IsModifier).ThenByDescending(KeyboardShortcutParser.ModifierOrder).ToArray())
                 Release(key);
             foreach (ushort key in next.Except(held).OrderBy(KeyboardShortcutParser.IsModifier).ThenBy(KeyboardShortcutParser.ModifierOrder).ToArray())
                 Acquire(key);

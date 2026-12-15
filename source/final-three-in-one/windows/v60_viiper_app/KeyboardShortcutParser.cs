@@ -17,7 +17,12 @@ internal static class KeyboardShortcutParser
         ["Num0"]=0x60, ["Num1"]=0x61, ["Num2"]=0x62, ["Num3"]=0x63, ["Num4"]=0x64,
         ["Num5"]=0x65, ["Num6"]=0x66, ["Num7"]=0x67, ["Num8"]=0x68, ["Num9"]=0x69,
         ["Multiply"]=0x6A, ["Add"]=0x6B, ["Subtract"]=0x6D, ["Decimal"]=0x6E, ["Divide"]=0x6F,
-        ["NumLock"]=0x90, ["ScrollLock"]=0x91, ["PrintScreen"]=0x2C
+        ["NumLock"]=0x90, ["ScrollLock"]=0x91, ["PrintScreen"]=0x2C,
+        ["LCtrl"]=0xA2, ["RCtrl"]=0xA3, ["LShift"]=0xA0, ["RShift"]=0xA1,
+        ["LAlt"]=0xA4, ["RAlt"]=0xA5, ["RWin"]=0x5C,
+        ["Semicolon"]=0xBA, ["Equals"]=0xBB, ["Comma"]=0xBC, ["Minus"]=0xBD,
+        ["Period"]=0xBE, ["Slash"]=0xBF, ["Backtick"]=0xC0, ["LeftBracket"]=0xDB,
+        ["Backslash"]=0xDC, ["RightBracket"]=0xDD, ["Apostrophe"]=0xDE, ["Plus"]=0xBB
     };
     public static string Normalize(string? value)
     {
@@ -49,8 +54,8 @@ internal static class KeyboardShortcutParser
         keys = modifiers.Concat(ordinary).ToArray();
         return true;
     }
-    public static bool IsModifier(ushort key) => key is 0x10 or 0x11 or 0x12 or 0x5B or 0x5C;
-    public static int ModifierOrder(ushort key) => key switch { 0x11 => 0, 0x12 => 1, 0x10 => 2, _ => 3 };
+    public static bool IsModifier(ushort key) => key is 0x10 or 0x11 or 0x12 or 0x5B or 0x5C or 0xA0 or 0xA1 or 0xA2 or 0xA3 or 0xA4 or 0xA5;
+    public static int ModifierOrder(ushort key) => key switch { 0x11 or 0xA2 or 0xA3 => 0, 0x12 or 0xA4 or 0xA5 => 1, 0x10 or 0xA0 or 0xA1 => 2, _ => 3 };
     public static string NameOf(ushort key)
     {
         if (key is >= 0x41 and <= 0x5A) return ((char)key).ToString();
