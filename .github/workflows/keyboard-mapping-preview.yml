@@ -1,0 +1,127 @@
+name: Build and release keyboard-mapping preview
+
+on:
+  push:
+    branches:
+      - feature/controller-keyboard-mapping
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: keyboard-mapping-preview
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.420
+
+      - name: Install pinned LLVM-MinGW toolchain
+        shell: pwsh
+        run: |
+          $archive = Join-Path $env:RUNNER_TEMP 'llvm-mingw.zip'
+          $extract = Join-Path $env:RUNNER_TEMP 'llvm-mingw'
+          Invoke-WebRequest 'https://github.com/mstorsjo/llvm-mingw/releases/download/20261202/llvm-mingw-20261202-ucrt-x86_64.zip' -OutFile $archive
+          Expand-Archive -LiteralPath $archive -DestinationPath $extract -Force
+          $toolRoot = Get-ChildItem -LiteralPath $extract -Directory | Select-Object -First 1
+          if (-not $toolRoot) { throw 'LLVM-MinGW archive did not contain its toolchain directory.' }
+          "LLVM_MINGW_BIN=$($toolRoot.FullName)\bin" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          if (-not (Test-Path (Join-Path $toolRoot.FullName 'bin\clang.exe'))) { throw 'LLVM-MinGW clang.exe is missing.' }
+
+      - name: Fetch pinned BTstack dependencies
+        shell: pwsh
+        run: |
+          git clone --filter=blob:none https://github.com/bluekitchen/btstack.git third_party/btstack
+          git -C third_party/btstack checkout e38553977a25fb0b55b383c72c289be0975f422c
+          git clone --filter=blob:none https://github.com/mizuyoukanao/btstack.git third_party/btkey-btstack
+          git -C third_party/btkey-btstack checkout 4b49cb955d08dc80a82673083fc0463cbc0c2540
+          New-Item -ItemType Directory -Force third_party/realtek-firmware | Out-Null
+          Invoke-WebRequest 'https://gitlab.com/kernel-firmware/linux-firmware/-/raw/main/rtl_bt/rtl8852cu_fw.bin' -OutFile third_party/realtek-firmware/rtl8852cu_fw
+          Invoke-WebRequest 'https://gitlab.com/kernel-firmware/linux-firmware/-/raw/main/LICENCE.rtlwifi_firmware.txt' -OutFile third_party/realtek-firmware/LICENCE.rtlwifi_firmware.txt
+
+      - name: Build integrated Windows application
+        shell: pwsh
+        run: |
+          $relay = 'source/final-three-in-one/experiments/windows-wireless-pro1'
+          $out = Join-Path $PWD 'artifacts/pro2-keyboard-mapping'
+          & "$relay/Publish-Integrated.ps1" -ArtifactDirectory $out -ToolBin $env:LLVM_MINGW_BIN -Dotnet (Get-Command dotnet).Source
+          if ($LASTEXITCODE -ne 0) { throw 'Integrated application build failed.' }
+          $exe = Join-Path $out 'publish/PRO2ControllerAssistant.exe'
+          if (-not (Test-Path -LiteralPath $exe)) { throw 'Published application executable is missing.' }
+          Get-FileHash -LiteralPath $exe -Algorithm SHA256 | Format-List
+
+      - name: Build and run offline regression tests
+        shell: pwsh
+        run: |
+          $out = Join-Path $PWD 'artifacts/pro2-keyboard-mapping'
+          $bundle = Join-Path $out 'wireless-runtime.zip'
+          $tests = 'source/final-three-in-one/tools/tests/pure_software_core_test/PureSoftwareCoreTest.csproj'
+          dotnet build $tests -c Release -p:PureSoftwareRelease=true -p:CompatibilityRendering=true -p:EmbedWirelessRelay=true -p:EmbedUpstreamRealtek=true "-p:WirelessRelayBundlePath=$bundle" -p:NuGetAudit=false -o artifacts/qa-bin
+          if ($LASTEXITCODE -ne 0) { throw 'Offline regression test project failed to build.' }
+          $testExe = 'artifacts/qa-bin/PureSoftwareCoreTest.exe'
+          & $testExe artifacts/qa-wireless --wireless-only
+          if ($LASTEXITCODE -ne 0) { throw 'Wireless offline tests failed.' }
+          & $testExe artifacts/qa-relay --relay-integration-only
+          if ($LASTEXITCODE -ne 0) { throw 'Relay integration tests failed.' }
+          & $testExe artifacts/qa-ui --relay-ui-only
+          if ($LASTEXITCODE -ne 0) { throw 'Relay UI tests failed.' }
+          & $testExe artifacts/qa-ultra --ultra-only
+          if ($LASTEXITCODE -ne 0) { throw 'Ultra UI tests failed.' }
+          & $testExe artifacts/qa-rumble --native-rumble-only
+          if ($LASTEXITCODE -ne 0) { throw 'Native rumble tests failed.' }
+          & $testExe artifacts/qa-physical --physical-only
+          if ($LASTEXITCODE -ne 0) { throw 'Physical input tests failed.' }
+
+      - name: Package release files
+        shell: pwsh
+        run: |
+          $out = Join-Path $PWD 'artifacts/pro2-keyboard-mapping'
+          $stage = Join-Path $PWD 'artifacts/release'
+          New-Item -ItemType Directory -Force $stage | Out-Null
+          Copy-Item (Join-Path $out 'publish/PRO2ControllerAssistant.exe') $stage
+          Copy-Item (Join-Path $out 'build.json') $stage
+          $hash = (Get-FileHash (Join-Path $stage 'PRO2ControllerAssistant.exe') -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  PRO2ControllerAssistant.exe" | Set-Content (Join-Path $stage 'SHA256SUMS.txt') -Encoding ascii
+          Compress-Archive -Path (Join-Path $stage '*') -DestinationPath (Join-Path $PWD 'artifacts/PRO2ControllerAssistant-keyboard-mapping-preview.zip') -Force
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: PRO2ControllerAssistant-keyboard-mapping-preview
+          path: |
+            artifacts/release/*
+            artifacts/PRO2ControllerAssistant-keyboard-mapping-preview.zip
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish GitHub pre-release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: keyboard-mapping-preview-\${{ github.run_number }}
+          target_commitish: \${{ github.sha }}
+          name: PRO2 手柄助手 - 键盘映射测试版 \${{ github.run_number }}
+          prerelease: true
+          make_latest: false
+          generate_release_notes: true
+          body: |
+            This is an experimental pre-release built from the feature/controller-keyboard-mapping branch.
+
+            - Includes per-controller-button keyboard shortcuts and modifier-key chords.
+            - Built as the integrated Windows x64 application.
+            - Automated offline regression checks must pass before this release is published.
+            - Hardware behavior has not been validated on a physical controller.
+            - Personal, non-commercial use only; see the repository license notices.
+          files: |
+            artifacts/release/PRO2ControllerAssistant.exe
+            artifacts/release/build.json
+            artifacts/release/SHA256SUMS.txt
+            artifacts/PRO2ControllerAssistant-keyboard-mapping-preview.zip
