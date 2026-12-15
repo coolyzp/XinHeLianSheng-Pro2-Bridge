@@ -227,6 +227,9 @@ internal static class PhysicalInputRegressionTests
             using var deadline=new CancellationTokenSource(8000);
             await source.ConnectAsync(deadline.Token,io,kind==NintendoInputKind.Pro2Usb?new FakeUsb(io):null);
             check(source.IsRunning&&source.Snapshot().Reports==3,"successful init requires real parsed reports "+kind);
+            if(kind!=NintendoInputKind.Pro2Usb)
+                check(io.Writes.Any(p=>p.Length>=12&&p[0]==1&&p[10]==0x30&&p[11]==0x01),
+                    "Pro1 startup assigns steady player-1 LED and completes pairing indication "+kind);
             long before=source.Snapshot().Reports;io.Feed(Ack(3));await Task.Delay(20);
             check(source.Snapshot().Reports==before,"subcommand ACK excluded from measured input "+kind);
             source.PrepareForConsumerSession();check(!source.TryGetNextFresh(out _,out _),"no stale backlog after output restart "+kind);

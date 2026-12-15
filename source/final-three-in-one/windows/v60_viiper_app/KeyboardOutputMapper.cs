@@ -30,9 +30,9 @@ internal sealed class KeyboardOutputMapper : IDisposable
     {
         lock (Gate)
         {
-            foreach (ushort key in held.Except(next).OrderBy(KeyboardShortcutParser.IsModifier).ThenByDescending(KeyboardShortcutParser.ModifierOrder).ToArray())
+            foreach (ushort key in KeyboardShortcutParser.OrderForKeyUp(held.Except(next)))
                 Release(key);
-            foreach (ushort key in next.Except(held).OrderBy(KeyboardShortcutParser.IsModifier).ThenBy(KeyboardShortcutParser.ModifierOrder).ToArray())
+            foreach (ushort key in KeyboardShortcutParser.OrderForKeyDown(next.Except(held)))
                 Acquire(key);
             held.Clear();
             held.UnionWith(next);
@@ -52,9 +52,15 @@ internal sealed class KeyboardOutputMapper : IDisposable
     }
     private static void Send(ushort key, bool keyUp)
     {
+        const uint KeyUp = 0x0002;
+        const uint ExtendedKey = 0x0001;
+        uint flags = (keyUp ? KeyUp : 0u) |
+            (KeyboardShortcutParser.IsExtendedKey(key) ? ExtendedKey : 0u);
         var input = new INPUT { type = 1, U = new InputUnion
-            { ki = new KEYBDINPUT { wVk = key, dwFlags = keyUp ? 0x0002u : 0u } } };
-        _ = SendInput(1, [input], Marshal.SizeOf<INPUT>());
+            { ki = new KEYBDINPUT { wVk = key, dwFlags = flags } } };
+        uint sent = SendInput(1, [input], Marshal.SizeOf<INPUT>());
+        if (sent != 1)
+            System.Diagnostics.Trace.WriteLine($"[KEYBOARD_SENDINPUT] failed vk=0x{key:X2} key_up={keyUp} sent={sent} win32={Marshal.GetLastWin32Error()}");
     }
     public void Dispose()
     {

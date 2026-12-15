@@ -170,6 +170,11 @@ public sealed partial class NintendoPhysicalInputSource : IGamepadInputSource, I
                 await SubcommandAsync(0x41,[3,0,1,1],token);
                 await SubcommandAsync(0x48,[1],token);
                 await SubcommandAsync(0x03,[0x30],token);
+                // A Pro Controller keeps its four player LEDs flashing until the
+                // host assigns a player slot (subcommand 0x30). Select player 1
+                // on every fresh HID connection and require the matching ACK.
+                await SubcommandAsync(0x30,[0x01],token);
+                log("[PHYSICAL_PLAYER_LIGHTS] mask=0x01 ack=matched startup=true");
             }
             else
             {

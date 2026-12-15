@@ -31,6 +31,7 @@ internal static class Program
                 UltraMappingTests.Run(Check);
                 ModePresetsRegressionTests.Run(Check);
                 FullButtonMappingTests.Run(Check);
+                KeyboardMappingRegressionTests.Run(Check);
                 UltraGestureRegressionTests.Run(Check);
                 HdRumbleRegressionTests.Run(Check);
                 UltraRumbleRegressionTests.Run(Check);

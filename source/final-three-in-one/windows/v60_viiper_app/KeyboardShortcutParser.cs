@@ -55,6 +55,14 @@ internal static class KeyboardShortcutParser
         return true;
     }
     public static bool IsModifier(ushort key) => key is 0x10 or 0x11 or 0x12 or 0x5B or 0x5C or 0xA0 or 0xA1 or 0xA2 or 0xA3 or 0xA4 or 0xA5;
+    // Windows evaluates a shortcut when its non-modifier key goes down. Modifiers
+    // must therefore be pressed first and released last.
+    public static ushort[] OrderForKeyDown(IEnumerable<ushort> keys) =>
+        keys.OrderByDescending(IsModifier).ThenBy(ModifierOrder).ToArray();
+    public static ushort[] OrderForKeyUp(IEnumerable<ushort> keys) =>
+        keys.OrderBy(IsModifier).ThenByDescending(ModifierOrder).ToArray();
+    public static bool IsExtendedKey(ushort key) => key is >= 0x21 and <= 0x2E or
+        0x5B or 0x5C or 0x6F or 0x90 or 0xA3 or 0xA5;
     public static int ModifierOrder(ushort key) => key switch { 0x11 or 0xA2 or 0xA3 => 0, 0x12 or 0xA4 or 0xA5 => 1, 0x10 or 0xA0 or 0xA1 => 2, _ => 3 };
     public static string NameOf(ushort key)
     {
