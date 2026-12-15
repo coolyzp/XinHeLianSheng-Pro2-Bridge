@@ -47,7 +47,7 @@ internal static class KeyboardShortcutParser
             if (parsed.Contains(key)) return false;
             parsed.Add(key);
         }
-        if (parsed.Count == 0 || parsed.Count > 4) return false;
+        if (parsed.Count == 0 || parsed.Count > 5) return false;
         var modifiers = parsed.Where(IsModifier).OrderBy(ModifierOrder).ToArray();
         var ordinary = parsed.Where(k => !IsModifier(k)).ToArray();
         if (ordinary.Length != 1) return false;
