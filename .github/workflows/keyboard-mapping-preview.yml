@@ -37,16 +37,26 @@ jobs:
           "LLVM_MINGW_BIN=$($toolRoot.FullName)\bin" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           if (-not (Test-Path (Join-Path $toolRoot.FullName 'bin\clang.exe'))) { throw 'LLVM-MinGW clang.exe is missing.' }
 
-      - name: Fetch pinned BTstack dependencies
+      - name: Restore pinned build dependencies from upstream source bundle
         shell: pwsh
         run: |
-          git clone --filter=blob:none https://github.com/bluekitchen/btstack.git third_party/btstack
-          git -C third_party/btstack checkout e38553977a25fb0b55b383c72c289be0975f422c
-          git clone --filter=blob:none https://github.com/mizuyoukanao/btstack.git third_party/btkey-btstack
-          git -C third_party/btkey-btstack checkout 4b49cb955d08dc80a82673083fc0463cbc0c2540
+          $archive = Join-Path $env:RUNNER_TEMP 'PRO2ControllerAssistant-v4.4.0-source.zip'
+          $extract = Join-Path $env:RUNNER_TEMP 'pro2-source-dependencies'
+          Invoke-WebRequest 'https://github.com/LeonChrome/XinHeLianSheng-Pro2-Bridge/releases/download/pro2-v4.4.0/PRO2ControllerAssistant-v4.4.0-source.zip' -OutFile $archive
+          Expand-Archive -LiteralPath $archive -DestinationPath $extract -Force
+          $manifests = Get-ChildItem -LiteralPath $extract -Filter 'BUILD-INPUTS.sha256' -File -Recurse
+          $btstackManifest = $manifests | Where-Object { (Get-FileHash -LiteralPath $_.FullName).Hash -eq '0652B6E9A83066A603FFB1C3ACAA9A870B5F3BFD52626D3BD920F51D57A8F3EB' } | Select-Object -First 1
+          $btkeyManifest = $manifests | Where-Object { (Get-FileHash -LiteralPath $_.FullName).Hash -eq '696C23EAADD23ED7F4FF23C34584CD1E2B5B2B1C5B41EB9F5E42CB2182C80561' } | Select-Object -First 1
+          if (-not $btstackManifest -or -not $btkeyManifest) { throw 'The upstream source bundle is missing a pinned build-input manifest.' }
+          New-Item -ItemType Directory -Force third_party | Out-Null
+          Copy-Item -LiteralPath $btstackManifest.Directory.FullName -Destination 'third_party/btstack' -Recurse
+          Copy-Item -LiteralPath $btkeyManifest.Directory.FullName -Destination 'third_party/btkey-btstack' -Recurse
+          $firmware = Get-ChildItem -LiteralPath $extract -Filter 'rtl8852cu_fw' -File -Recurse | Select-Object -First 1
+          $firmwareLicense = Get-ChildItem -LiteralPath $extract -Filter 'LICENCE.rtlwifi_firmware.txt' -File -Recurse | Select-Object -First 1
+          if (-not $firmware -or -not $firmwareLicense) { throw 'The source bundle is missing the Realtek firmware or its license.' }
           New-Item -ItemType Directory -Force third_party/realtek-firmware | Out-Null
-          Invoke-WebRequest 'https://gitlab.com/kernel-firmware/linux-firmware/-/raw/main/rtl_bt/rtl8852cu_fw.bin' -OutFile third_party/realtek-firmware/rtl8852cu_fw
-          Invoke-WebRequest 'https://gitlab.com/kernel-firmware/linux-firmware/-/raw/main/LICENCE.rtlwifi_firmware.txt' -OutFile third_party/realtek-firmware/LICENCE.rtlwifi_firmware.txt
+          Copy-Item -LiteralPath $firmware.FullName -Destination 'third_party/realtek-firmware/rtl8852cu_fw'
+          Copy-Item -LiteralPath $firmwareLicense.FullName -Destination 'third_party/realtek-firmware/LICENCE.rtlwifi_firmware.txt'
 
       - name: Build integrated Windows application
         shell: pwsh
