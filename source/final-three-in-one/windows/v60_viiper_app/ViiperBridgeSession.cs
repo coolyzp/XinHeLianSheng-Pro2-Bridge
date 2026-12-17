@@ -687,7 +687,6 @@ public sealed partial class ViiperBridgeSession : IAsyncDisposable
                     continuous = faceButtonMapper.Apply(continuous, keyProfile, profile.Mode);
                     rearButtonMapper.Reset();
                 }
-                await PublishKeyboardStateAsync(cancellationToken).ConfigureAwait(false);
                 packetSourceState = continuous;
                 packet = MapInputPacket(
                     continuous,
@@ -704,6 +703,7 @@ public sealed partial class ViiperBridgeSession : IAsyncDisposable
                 packet = MapInputPacket(null);
                 source = "neutral";
             }
+            await PublishKeyboardStateAsync(cancellationToken).ConfigureAwait(false);
 
             if (!sourceLatestScheduling &&
                 ShouldSkipVirtualWrite(loopTicks, lastVirtualWriteTicks, effectivePushTargetHz, pushTargetHz))
