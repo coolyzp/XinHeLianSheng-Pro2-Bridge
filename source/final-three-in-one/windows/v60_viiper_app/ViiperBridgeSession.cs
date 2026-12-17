@@ -230,7 +230,10 @@ public sealed partial class ViiperBridgeSession : IAsyncDisposable
             throw new InvalidOperationException(
                 "USBIP virtual-controller attachment validation failed. Expected exactly one port, actual=" +
                 singletonResult.FinalPortCount + ". Please retry after using 清理残留虚拟设备.");
-        }
+            await StopKeyboardOutputAsync(cleanup.Token).ConfigureAwait(false);
+    }
+
+        await StartKeyboardOutputAsync(cancellationToken).ConfigureAwait(false);
 
         if (inputSource is IGamepadSessionInputSource sessionInputSource)
         {
@@ -684,6 +687,7 @@ public sealed partial class ViiperBridgeSession : IAsyncDisposable
                     continuous = faceButtonMapper.Apply(continuous, keyProfile, profile.Mode);
                     rearButtonMapper.Reset();
                 }
+                await PublishKeyboardStateAsync(cancellationToken).ConfigureAwait(false);
                 packetSourceState = continuous;
                 packet = MapInputPacket(
                     continuous,
