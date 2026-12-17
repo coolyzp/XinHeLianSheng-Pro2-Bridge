@@ -230,8 +230,7 @@ public sealed partial class ViiperBridgeSession : IAsyncDisposable
             throw new InvalidOperationException(
                 "USBIP virtual-controller attachment validation failed. Expected exactly one port, actual=" +
                 singletonResult.FinalPortCount + ". Please retry after using 清理残留虚拟设备.");
-            await StopKeyboardOutputAsync(cleanup.Token).ConfigureAwait(false);
-    }
+        }
 
         await StartKeyboardOutputAsync(cancellationToken).ConfigureAwait(false);
 
@@ -371,6 +370,7 @@ public sealed partial class ViiperBridgeSession : IAsyncDisposable
                 progress.Report("[VIIPER] bus cleanup warning: " + ex.Message);
             }
         }
+        await StopKeyboardOutputAsync(cleanup.Token).ConfigureAwait(false);
     }
 
     private async Task InputLoopAsync(CancellationToken cancellationToken)
