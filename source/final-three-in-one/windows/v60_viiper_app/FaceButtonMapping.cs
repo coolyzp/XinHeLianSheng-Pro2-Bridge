@@ -48,6 +48,11 @@ public sealed record FaceButtonProfile
     public ImmutableDictionary<GamepadButtons, string>? KeyboardShortcuts { get; init; }
     public static IReadOnlyList<GamepadButtons> KeyboardSources { get; } = Array.AsReadOnly<GamepadButtons>(
         Sources.Concat(new[] { GamepadButtons.PaddleLeft, GamepadButtons.PaddleRight, GamepadButtons.Aux }).ToArray());
+    // A source assigned to a keyboard shortcut is consumed by that mapping and
+    // must not also reach the virtual gamepad (notably HOME/Guide on Windows).
+    public GamepadButtons KeyboardSourceMask => KeyboardShortcuts == null
+        ? GamepadButtons.None
+        : KeyboardShortcuts.Keys.Aggregate(GamepadButtons.None, (mask, source) => mask | source);
     public string KeyboardShortcutOf(GamepadButtons source) =>
         KeyboardShortcuts != null && KeyboardShortcuts.TryGetValue(source, out var shortcut) &&
         KeyboardShortcutParser.TryParse(shortcut, out _) ? shortcut : "";
