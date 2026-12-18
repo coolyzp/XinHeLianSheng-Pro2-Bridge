@@ -373,6 +373,17 @@ public sealed partial class ViiperBridgeSession : IAsyncDisposable
         await StopKeyboardOutputAsync(cleanup.Token).ConfigureAwait(false);
     }
 
+    private static GamepadState WithoutKeyboardMappedSources(
+        GamepadState state, FaceButtonProfile keyProfile)
+    {
+        GamepadButtons consumed = keyProfile.KeyboardSourceMask;
+        if (consumed == GamepadButtons.None || (state.Buttons & consumed) == 0)
+            return state;
+        GamepadState filtered = state.Clone();
+        filtered.Buttons &= ~consumed;
+        return filtered;
+    }
+
     private async Task InputLoopAsync(CancellationToken cancellationToken)
     {
         bool sourceLatestScheduling =
@@ -673,7 +684,8 @@ public sealed partial class ViiperBridgeSession : IAsyncDisposable
                     if (state.SourceTimestampTicks > 0) lastControlTicks = state.SourceTimestampTicks;
                     else if (!reusedState || lastControlTicks == 0) lastControlTicks = loopTicks;
                     keyboardOutputMapper.Apply(state.Buttons, keyProfile);
-                    continuous = faceButtonMapper.ApplyWithRear(continuous, profile.Mode,
+                    GamepadState faceInput = WithoutKeyboardMappedSources(continuous, keyProfile);
+                    continuous = faceButtonMapper.ApplyWithRear(faceInput, profile.Mode,
                         keyProfile, rearButtonMapper, bindings.Extra, lastControlTicks);
                 }
                 else if (inputSource?.IsRunning == true && rearButtonMapper.HasPendingAction)
@@ -684,7 +696,8 @@ public sealed partial class ViiperBridgeSession : IAsyncDisposable
                 else
                 {
                     keyboardOutputMapper.Reset();
-                    continuous = faceButtonMapper.Apply(continuous, keyProfile, profile.Mode);
+                    continuous = faceButtonMapper.Apply(
+                        WithoutKeyboardMappedSources(continuous, keyProfile), keyProfile, profile.Mode);
                     rearButtonMapper.Reset();
                 }
                 packetSourceState = continuous;
